@@ -725,7 +725,7 @@ test("starting a new Session archives the previous one without overwriting it", 
   assert.deepEqual((await manager.list()).body.map((x) => x.title), ["Second", "First"]);
 });
 
-test("the Session list shows each stored Session newest first, with its state, its Steps and which one is loaded", async () => {
+test("the Session list shows each stored Session newest first, with its state and its Steps", async () => {
   await claude.startSession("First");
   const { body: step } = await claude.publishOpen(stepFixture());
   await facilitator.close(step.id);
@@ -735,16 +735,13 @@ test("the Session list shows each stored Session newest first, with its state, i
   const { status, body } = await manager.list();
   assert.equal(status, 200);
   assert.deepEqual(
-    body.map(({ title, ended, steps, loaded }) => ({ title, ended, steps, loaded })),
+    body.map(({ title, ended, steps }) => ({ title, ended, steps })),
     [
-      { title: "Second", ended: false, steps: 0, loaded: true },
-      { title: "First", ended: true, steps: 1, loaded: false },
+      { title: "Second", ended: false, steps: 0 },
+      { title: "First", ended: true, steps: 1 },
     ],
   );
   assert.ok(body.every((x) => typeof x.id === "string" && typeof x.startedAt === "number"));
-
-  await restart();
-  assert.deepEqual((await manager.list()).body.map((x) => x.loaded), [false, false]);
 });
 
 test("a stored file that cannot be read is left out of the Session list", async () => {
@@ -1470,7 +1467,7 @@ test("unloading a Session leaves none loaded, keeps it stored, and releases Clau
   assert.equal((await manager.unload()).status, 200);
   assert.equal((await waiting).status, 409);
   assert.equal((await request("GET", "/api/state")).body.session, null);
-  assert.deepEqual((await manager.list()).body.map((x) => [x.title, x.loaded]), [["Pausing", false]]);
+  assert.deepEqual((await manager.list()).body.map((x) => x.title), ["Pausing"]);
   assert.equal((await request("POST", "/api/players", { body: { nickname: "alice" } })).status, 409);
 });
 

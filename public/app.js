@@ -518,7 +518,6 @@ function scoreboardHtml() {
     <th class="num">${t("scoreboard.votes")}</th><th class="num">${t("scoreboard.comments")}</th><th class="num">${t("scoreboard.abstentions")}</th><th class="num">${t("scoreboard.nonAnswers")}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-/** End-of-Session card: the Scoreboard (only if the server sent it, i.e. published) shown once, then the Summary. */
 /** The Session list: reopen an unfinished Session, consult a finished one, delete any. */
 function sessionList() {
   if (!sessions) return "";
@@ -533,7 +532,7 @@ function sessionList() {
     )
     .join("");
   return `<div class="card"><h2>${t("sessions.title")}</h2>
-    ${rows ? `<ul class="participant-list">${rows}</ul>` : `<p>${t("sessions.empty")}</p>`}</div>`;
+    ${rows ? `<ul class="participant-list">${rows}</ul>` : `<p>${t("sessions.empty")}</p><p class="counter">${t("sessions.emptyHint")}</p>`}</div>`;
 }
 
 /** What the Facilitator can do once the Session has ended. */
@@ -544,10 +543,11 @@ function whatNow() {
     <div class="actions">
       <button type="button" id="copy-summary">${t("end.copy")}</button>
       <button type="button" class="secondary" id="download-summary">${t("end.download")}</button>
-      <button type="button" class="secondary" id="leave-session">${t("end.back")}</button>
+      <button type="button" class="secondary" id="back-to-list">${t("end.back")}</button>
     </div></div>`;
 }
 
+/** End-of-Session card: the Scoreboard (only if the server sent it, i.e. published) shown once, then the Summary. */
 function endCard() {
   return `<div class="card"><h2>${t("end.title")}</h2>
     ${state.scoreboard ? scoreboardHtml() : ""}</div>
@@ -916,7 +916,7 @@ document.addEventListener("click", async (ev) => {
     tab = "step";
     return manageSessions("POST", "/api/session/unload");
   }
-  if (target.id === "leave-session") return manageSessions("POST", "/api/session/unload");
+  if (target.id === "back-to-list") return manageSessions("POST", "/api/session/unload");
   if (target.id === "copy-summary") {
     try {
       await navigator.clipboard.writeText(state.session.summary ?? "");
@@ -928,7 +928,7 @@ document.addEventListener("click", async (ev) => {
   if (target.id === "download-summary") {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([state.session.summary ?? ""], { type: "text/markdown" }));
-    link.download = `${(state.session.title ?? "summary").replace(/[^\w-]+/g, "-")}-summary.md`;
+    link.download = `${(state.session.title ?? "summary").replace(/[^\p{L}\p{N}_-]+/gu, "-")}-summary.md`;
     link.click();
     return URL.revokeObjectURL(link.href);
   }

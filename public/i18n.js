@@ -140,7 +140,7 @@ export const catalogues = {
     // --- "Facilitator" tab ---
     "next.label": "Next action:",
     "next.start": "Start a new Session by running <code>/grilling-arena</code> with a subject in Claude Code, or reopen or consult one from the list below.",
-    "next.ended": "Session ended. See \"What now?\" in the \"Current Step\" tab.",
+    "next.ended": "Session ended. In the \"Current Step\" tab, \"What now?\" lets you copy or download the Summary, or go back to the Session list.",
     "next.waitFirst": "Wait for Claude to publish the first Step.",
     "next.open": "Open Step {number} (control at the top of the page) when the group is ready.",
     "next.close": "Close the Step (controls at the top of the page) when everyone has voted.",
@@ -162,6 +162,7 @@ export const catalogues = {
     "facilitator.language": "Interface language",
     "sessions.title": "Stored Sessions",
     "sessions.empty": "No Session stored yet.",
+    "sessions.emptyHint": "Start one by running <code>/grilling-arena</code> with a subject in Claude Code.",
     "sessions.started": "Started {date}",
     "sessions.finished": "Finished",
     "sessions.unfinished": "Unfinished",
@@ -322,7 +323,7 @@ export const catalogues = {
     // --- "Facilitator" tab ---
     "next.label": "Prochaine action :",
     "next.start": "Démarrez une nouvelle Session en lançant <code>/grilling-arena</code> avec un sujet dans Claude Code, ou rouvrez-en ou consultez-en une dans la liste ci-dessous.",
-    "next.ended": "Session terminée. Voir « Et maintenant ? » dans l’onglet « Étape en cours ».",
+    "next.ended": "Session terminée. Dans l’onglet « Étape en cours », « Et maintenant ? » permet de copier ou télécharger la Synthèse, ou de revenir à la liste des Sessions.",
     "next.waitFirst": "Attendez que Claude publie la première Étape.",
     "next.open": "Ouvrez l’Étape {number} (commande en haut de la page) quand le groupe est prêt.",
     "next.close": "Clôturez l’Étape (commandes en haut de la page) quand tout le monde a voté.",
@@ -344,6 +345,7 @@ export const catalogues = {
     "facilitator.coFacilitatorHint": "Un Co-animateur peut ouvrir et clôturer les Étapes à votre place. Attention : toute personne qui reprend son pseudo récupère ses droits.",
     "sessions.title": "Sessions enregistrées",
     "sessions.empty": "Aucune Session enregistrée.",
+    "sessions.emptyHint": "Démarrez-en une en lançant <code>/grilling-arena</code> avec un sujet dans Claude Code.",
     "sessions.started": "Démarrée le {date}",
     "sessions.finished": "Terminée",
     "sessions.unfinished": "Non terminée",

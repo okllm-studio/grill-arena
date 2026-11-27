@@ -107,7 +107,6 @@ export async function start({ port, dir, token, host = "0.0.0.0", playerUrls = [
         startedAt,
         ended: ended === true,
         steps: steps.length,
-        loaded: session?.id === id,
       })),
     );
   });
@@ -214,7 +213,7 @@ export async function start({ port, dir, token, host = "0.0.0.0", playerUrls = [
 
   app.get("/api/state", (req, res) => {
     // The Facilitator's request with `wait=1` holds until a Session is loaded (Claude waiting for the Facilitator's choice).
-    if (!session && req.query.wait && validToken(req)) {
+    if (!session && req.query.wait === "1" && validToken(req)) {
       const answer = () => {
         loadWaiters.delete(answer);
         res.json(session.viewFor(undefined, { facilitator: true }));

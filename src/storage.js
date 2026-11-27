@@ -1,6 +1,6 @@
 // Storage: one JSON file per Session in a folder.
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 export function createStorage(dir) {
   mkdirSync(dir, { recursive: true });
@@ -23,7 +23,7 @@ export function createStorage(dir) {
 
     /** The stored Session with this identifier, or null. */
     load(id) {
-      return this.list().find((data) => data.id === id) ?? null;
+      return readSession(join(dir, `${basename(id)}.json`));
     },
 
     /** Deletes the file of the Session; false if there is none. */

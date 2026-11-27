@@ -22,7 +22,7 @@ Loading a finished Session read-only from the Session list: the Summary, the Sco
 
 **Shelving**:
 The Facilitator's act of setting aside an unfinished Session, as a pause: it is unloaded, stays stored and can be reopened. Only the Facilitator can do it, at any time, after a confirmation. It is neither the closing of a Step nor the end of a Session.
-_Avoid_: closing the Session, leaving
+_Avoid_: closing the Session
 
 **Step**:
 One round of grilling: all the Questions asked at the same time, put to the vote, then closed.

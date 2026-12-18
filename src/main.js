@@ -2,7 +2,7 @@
 // Entry point: starts the server and prints the Player and Facilitator URLs.
 // Variables: GRILL_ARENA_PORT (4242), GRILL_ARENA_DIR (<repository>/sessions),
 // GRILL_ARENA_PUBLIC_URL (URL of a tunnel to the port, shown to Players instead of the local addresses),
-// GRILL_LANG (initial interface language of new Sessions: en or fr; anything else means en).
+// GRILL_LANG (initial interface language of new Sessions: fr or en; anything else means fr).
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";

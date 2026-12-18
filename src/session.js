@@ -30,7 +30,7 @@ export class Session {
     this.liveDistribution = false;
     /** Ids of the Players the Facilitator appointed to open and close Steps in their place. */
     this.coFacilitators = [];
-    /** Interface language of the Session, never locked; an unsupported initial value falls back to English. */
+    /** Interface language of the Session, never locked; an unsupported initial value falls back to the default language (French). */
     this.language = isSupportedLanguage(language) ? language : DEFAULT_LANGUAGE;
   }
 

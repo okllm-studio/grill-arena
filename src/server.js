@@ -15,7 +15,7 @@ const clientFiles = {
 /**
  * @param {{port: number, dir: string, token: string, host?: string, playerUrls?: string[], language?: string}} options
  *   `playerUrls`: addresses to show (and as a QR code) on the Facilitator's page.
- *   `language`: initial language of new Sessions (an unsupported value means English).
+ *   `language`: initial language of new Sessions (an unsupported value means French).
  * @returns {Promise<{url: string, port: number, close: () => Promise<void>}>}
  */
 export async function start({ port, dir, token, host = "0.0.0.0", playerUrls = [], language }) {

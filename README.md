@@ -27,7 +27,7 @@ The domain terms (Session, Step, Opening, Question, Option, Consensus, Facilitat
 - **Abstention and Non-answer**: a Player answers a Question with an Option or with an explicit Abstention (`PUT /api/steps/:id/questions/:questionId/answer` with `{"abstain": true}`, and `{"option": "B"}` to vote again; `option: null` is a 400, there is no way back to no answer). An Abstention counts in the "x/y voted" counter but never in the result, the Consensus or the Points. A Player present when the Step opened who answered neither way is a Non-answer: no effect on the result, but a Penalty of one Point per Question closed with a Selected option (none on a Question to re-ask). The Scoreboard total can be negative.
 - **Step banner**: above the results of a closed Step, "Consensual Step" when every assessed Question reached Consensus, otherwise "N Questions out of M unanimous". No banner when no Question is assessed.
 - **Scoreboard**: shown once, as a ranked list with no podium, to the Facilitator and Co-facilitators during the Session and to everyone once published or at the end.
-- **Interface language**: English or French, a setting of the Session shared by all pages. The Facilitator (or a Co-facilitator) switches it at any time from the Facilitator page (`PUT /api/session/language` with `{"language": "en"}` or `"fr"`; anything else is a 400); Players follow with their next refresh. The Summary is generated in that language.
+- **Interface language**: French (default) or English, a setting of the Session shared by all pages; pages without a loaded Session are in French. The Facilitator (or a Co-facilitator) switches it at any time from the Facilitator page (`PUT /api/session/language` with `{"language": "en"}` or `"fr"`; anything else is a 400); Players follow with their next refresh. The Summary is generated in that language.
 
 ## Managing Sessions
 
@@ -120,7 +120,7 @@ Change the port with `make tunnel PORT=…` and `make start PORT=… URL=…` (s
 | `GRILL_ARENA_PORT` | `4242` | Port the server listens on. |
 | `GRILL_ARENA_DIR` | `./sessions` | Folder where sessions are saved. |
 | `GRILL_ARENA_PUBLIC_URL` | (empty) | Public (tunnel) URL shown to players instead of local addresses. The Facilitator link stays local. |
-| `GRILL_LANG` | `en` | Interface language of new Sessions, `en` or `fr` (anything else means `en`). Can be changed during the Session. |
+| `GRILL_LANG` | `fr` | Interface language of new Sessions, `fr` or `en` (anything else means `fr`). Can be changed during the Session. |
 
 ### Security
 

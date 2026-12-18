@@ -1,11 +1,15 @@
 // Translation catalogue, shared by the server (imported by src/session.js) and the browser (imported by app.js,
-// served as a static file). English is the reference: a key missing from another language falls back to it.
+// served as a static file). French is the default language; English is the reference: a key missing from another
+// language falls back to it.
 //
 // Texts may contain {placeholders}, filled from the `params` of t(). A few texts carry HTML markup
 // (<code>, <strong>); parameters inserted into them are escaped by the caller when they go to the page.
 // Not in the catalogue: content supplied by Claude or Players, and the API error messages for Claude.
 
-export const DEFAULT_LANGUAGE = "en";
+/** Language of new Sessions, of pages without a loaded Session, and of an unknown language. */
+export const DEFAULT_LANGUAGE = "fr";
+/** Reference catalogue: a key missing from another language is taken from it. */
+const FALLBACK_LANGUAGE = "en";
 
 export const catalogues = {
   en: {
@@ -38,6 +42,7 @@ export const catalogues = {
     "progress.ended": "Session ended",
     "progress.step": "Step {number} · {settled} settled · ~{remaining} to go",
     "progress.waiting": "Waiting for the first Step",
+    "header.about": "About",
     "header.rules": "Rules",
     "header.scoreboard": "Scoreboard",
     "tabs.label": "Sections",
@@ -45,6 +50,10 @@ export const catalogues = {
     "tab.results": "Results",
     "tab.resultsCount": "Results ({count})",
     "tab.facilitator": "Facilitator",
+    "about.title": "The idea",
+    "about.1": "Grilling means being put through a barrage of questions: the Facilitator, assisted by an AI, asks a series of questions to clarify a project. Here, the whole group answers. Each question comes with several possible answers, one of them recommended. Everyone votes or abstains, and can always leave a comment to explain their thinking.",
+    "about.2": "The vote is not an end in itself: it is a support for discussion. When opinions are split or no answer fits, the group talks it over, and the question comes back reworded.",
+    "about.3": "The goal: reach a consensus, that is, specifications or an action plan that everyone agrees with.",
     "rules.title": "Rules",
     "rules.1": "Claude publishes Questions in Steps. The Facilitator opens each Step; you then vote for one Option per Question, or abstain.",
     "rules.2": "Votes stay hidden until the Step is closed; you can change yours until then.",
@@ -220,6 +229,7 @@ export const catalogues = {
     "progress.ended": "Session terminée",
     "progress.step": "Étape {number} · {settled} tranchées · ~{remaining} à venir",
     "progress.waiting": "En attente de la première Étape",
+    "header.about": "À propos",
     "header.rules": "Règles",
     "header.scoreboard": "Tableau des scores",
     "tabs.label": "Sections",
@@ -227,6 +237,10 @@ export const catalogues = {
     "tab.results": "Résultats",
     "tab.resultsCount": "Résultats ({count})",
     "tab.facilitator": "Animateur",
+    "about.title": "Le principe",
+    "about.1": "Le « grilling », c’est se faire « cuisiner » : l’Animateur, assisté d’une IA, pose une série de questions pour préciser un projet. Ici, c’est tout le groupe qui répond. Pour chaque question, plusieurs réponses sont proposées, dont une recommandée. Chacun vote ou s’abstient, et peut toujours laisser un commentaire pour préciser sa pensée.",
+    "about.2": "Le vote n’est pas une fin en soi : c’est un support de discussion. Quand les avis sont partagés ou qu’aucune réponse ne convient, on en parle, et la question revient reformulée.",
+    "about.3": "Le but : obtenir un consensus, c’est-à-dire des spécifications ou un plan d’action sur lesquels tout le monde est d’accord.",
     "rules.title": "Règles",
     "rules.1": "Claude publie des Questions par Étapes. L’Animateur ouvre chaque Étape ; vous votez alors pour une Option par Question, ou vous vous abstenez.",
     "rules.2": "Les Votes restent cachés jusqu’à la clôture de l’Étape ; vous pouvez modifier le vôtre jusque-là.",
@@ -374,16 +388,18 @@ export const catalogues = {
   },
 };
 
-/** Text of `key` in `lang`, `{placeholders}` filled from `params`. Falls back to English, then to the key itself. */
+const known = (lang) => (Object.hasOwn(catalogues, lang) ? lang : DEFAULT_LANGUAGE);
+
+/** Text of `key` in `lang` (the default language if unknown), `{placeholders}` filled from `params`. A missing key falls back to English, then to the key itself. */
 export function t(key, params = {}, lang = DEFAULT_LANGUAGE) {
-  const text = catalogues[lang]?.[key] ?? catalogues[DEFAULT_LANGUAGE][key] ?? key;
+  const text = catalogues[known(lang)][key] ?? catalogues[FALLBACK_LANGUAGE][key] ?? key;
   return text.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));
 }
 
 /** "1 Point", "2 Points": `noun` is a key prefix with `.one` and `.other` forms. */
 export function plural(n, noun, lang = DEFAULT_LANGUAGE) {
   const size = Math.abs(n);
-  const singular = lang === "fr" ? size <= 1 : size === 1;
+  const singular = known(lang) === "fr" ? size <= 1 : size === 1;
   return t(`${noun}.${singular ? "one" : "other"}`, { n }, lang);
 }
 

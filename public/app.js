@@ -17,6 +17,8 @@ const LANGUAGES = [
 let state = null;
 let scoreboardOpen = false;
 let rulesOpen = false;
+/** About panel: null follows the default (open on the page of a Player who has not joined), true/false is the user's choice. */
+let aboutOpen = null;
 /** Displayed tab: "step", "results" or "facilitator". */
 let tab = "step";
 /** Last state received, serialized: avoids redrawing the page when nothing changed. */
@@ -229,6 +231,7 @@ function render() {
   document.documentElement.lang = session?.language ?? DEFAULT_LANGUAGE;
   el("title").textContent = session?.title ?? t("app.title");
   document.title = t("app.title");
+  el("about-button").textContent = t("header.about");
   el("rules-button").textContent = t("header.rules");
   el("scoreboard-button").textContent = t("header.scoreboard");
   el("tabs").setAttribute("aria-label", t("tabs.label"));
@@ -241,6 +244,7 @@ function render() {
         ? t("progress.step", { number: s.number, settled: s.settled, remaining: s.remaining })
         : t("progress.waiting");
 
+  renderAbout();
   renderRules();
   renderScoreboard();
   renderTabs();
@@ -346,6 +350,17 @@ function commentStatus(q) {
   const draft = drafts.get(q.id);
   if (draft !== undefined && draft !== q.myComment) return t("comment.unsaved");
   return q.myComment ? t("comment.saved") : "";
+}
+
+const isAboutOpen = () => aboutOpen ?? (!isFacilitator() && !player());
+
+function renderAbout() {
+  const open = isAboutOpen();
+  el("about").hidden = !open;
+  el("about-button").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  const paragraphs = [1, 2, 3].map((n) => `<p>${t(`about.${n}`)}</p>`).join("");
+  el("about").innerHTML = `<h2>${t("about.title")}</h2>${paragraphs}`;
 }
 
 function renderRules() {
@@ -745,6 +760,7 @@ async function join(resume) {
   if (!ok) return notify(data.error ?? t("notify.joinFailed"));
   nicknameConflict = null;
   typedNickname = "";
+  aboutOpen = false;
   remember(data);
   refresh({ force: true });
 }
@@ -896,6 +912,10 @@ document.addEventListener("click", async (ev) => {
     const { ok, data } = await api(method, `/api/session/co-facilitators/${d.cofacilitator}`);
     if (!ok) notify(data.error ?? t("notify.appointmentRefused"));
     return refresh({ force: true });
+  }
+  if (target.id === "about-button") {
+    aboutOpen = !isAboutOpen();
+    return render();
   }
   if (target.id === "rules-button") {
     rulesOpen = !rulesOpen;

@@ -1,14 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { t, plural, catalogues } from "../public/i18n.js";
+import { t, plural, catalogues, createTranslator } from "../public/i18n.js";
 
 test("t fills the {placeholders} of an English text", () => {
-  assert.equal(t("progress.step", { number: 2, settled: 3, remaining: 4 }), "Step 2 · 3 settled · ~4 to go");
+  assert.equal(t("progress.step", { number: 2, settled: 3, remaining: 4 }, "en"), "Step 2 · 3 settled · ~4 to go");
 });
 
-test("t answers in English by default and when the language is unknown", () => {
-  assert.equal(t("tab.facilitator"), "Facilitator");
-  assert.equal(t("tab.facilitator", {}, "xx"), "Facilitator");
+test("t answers in French by default and when the language is unknown", () => {
+  assert.equal(t("tab.facilitator"), "Animateur");
+  assert.equal(t("tab.facilitator", {}, "xx"), "Animateur");
+  assert.equal(createTranslator().t("tab.facilitator"), "Animateur");
+  assert.equal(plural(0, "noun.Point", "xx"), "0 point");
 });
 
 test("a key missing from a language falls back to English, never blank nor the key", () => {
@@ -48,12 +50,12 @@ test("a negative count takes the form of its absolute value", () => {
 });
 
 test("plural picks the singular or plural form of a noun", () => {
-  assert.equal(plural(1, "noun.Point"), "1 Point");
-  assert.equal(plural(0, "noun.Point"), "0 Points");
-  assert.equal(plural(2, "noun.abstention"), "2 abstentions");
+  assert.equal(plural(1, "noun.Point", "en"), "1 Point");
+  assert.equal(plural(0, "noun.Point", "en"), "0 Points");
+  assert.equal(plural(2, "noun.abstention", "en"), "2 abstentions");
 });
 
 test("the Abstention radio is labelled as a first-person answer, in both languages", () => {
-  assert.equal(t("question.abstain"), "I abstain");
+  assert.equal(t("question.abstain", {}, "en"), "I abstain");
   assert.equal(t("question.abstain", {}, "fr"), "Je m’abstiens");
 });

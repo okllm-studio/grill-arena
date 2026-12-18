@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,13 +15,15 @@
         <p id="progress" class="progress"></p>
       </div>
       <div class="buttons">
-        <button id="rules-button" class="secondary" type="button" aria-expanded="false" aria-controls="rules">Rules</button>
-        <button id="scoreboard-button" class="secondary" type="button" aria-expanded="false" aria-controls="scoreboard" hidden>Scoreboard</button>
+        <button id="about-button" class="secondary" type="button" aria-expanded="false" aria-controls="about">À propos</button>
+        <button id="rules-button" class="secondary" type="button" aria-expanded="false" aria-controls="rules">Règles</button>
+        <button id="scoreboard-button" class="secondary" type="button" aria-expanded="false" aria-controls="scoreboard" hidden>Tableau des scores</button>
       </div>
     </header>
 
     <!-- Sticky controls: Opening and closing stay reachable at the top of the page, whatever the tab. -->
     <section id="controls" class="facilitator controls" hidden></section>
+    <section id="about" class="panel" hidden></section>
     <section id="rules" class="panel" hidden></section>
     <section id="scoreboard" class="panel" hidden></section>
     <nav id="tabs" class="tabs" role="tablist" aria-label="Sections" hidden></nav>

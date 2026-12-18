@@ -12,7 +12,8 @@ let server;
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "grill-arena-"));
-  server = await start({ port: 0, dir, token: TOKEN });
+  // Sessions in English, the language of the expected texts (the default language is tested on its own).
+  server = await start({ port: 0, dir, token: TOKEN, language: "en" });
 });
 
 afterEach(async () => {
@@ -1324,20 +1325,21 @@ async function restartWith(options = {}) {
   server = await start({ port: 0, dir, token: TOKEN, ...options });
 }
 
-test("a new Session starts in English, and the language is in the state seen by Players", async () => {
+test("a new Session starts in French, and the language is in the state seen by Players", async () => {
+  await restartWith();
   await claude.startSession();
   const alice = await joinAs("alice");
-  assert.equal((await alice.state()).session.language, "en");
+  assert.equal((await alice.state()).session.language, "fr");
 });
 
-test("GRILL_LANG sets the initial language; an unsupported value falls back to English without failing", async () => {
-  await restartWith({ language: "fr" });
+test("GRILL_LANG sets the initial language; an unsupported value falls back to French without failing", async () => {
+  await restartWith({ language: "en" });
   await claude.startSession();
-  assert.equal((await request("GET", "/api/state")).body.session.language, "fr");
+  assert.equal((await request("GET", "/api/state")).body.session.language, "en");
 
   await restartWith({ language: "de" });
   await claude.startSession();
-  assert.equal((await request("GET", "/api/state")).body.session.language, "en");
+  assert.equal((await request("GET", "/api/state")).body.session.language, "fr");
 });
 
 test("the Facilitator changes the language before and after the Opening of Step 1, but only to a supported one", async () => {
@@ -1388,6 +1390,23 @@ test("the Summary is generated in the Session language, on the end page and in C
   }
   assert.ok(lines.some((l) => l.includes("Folder in the monorepo") && l.includes("non recommandée")), body.summary);
   assert.equal((await alice.state()).session.summary, body.summary);
+});
+
+test("a Session saved before the language setting existed reloads in English, its language at the time", async () => {
+  await claude.startSession("Arena");
+  await setLanguage("fr");
+  const { id: savedId } = (await request("GET", "/api/state", { token: TOKEN })).body.session;
+  await server.close();
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".json"))) {
+    const data = JSON.parse(await readFile(join(dir, file), "utf8"));
+    delete data.language;
+    await writeFile(join(dir, file), JSON.stringify(data));
+  }
+  await restartWith();
+  assert.equal((await manager.load(savedId)).status, 200);
+
+  assert.equal((await request("GET", "/api/state")).body.session.language, "en");
+  assert.ok((await claude.end()).body.summary.startsWith("# Summary: Arena"));
 });
 
 test("the Summary stays in English when the language is English", async () => {

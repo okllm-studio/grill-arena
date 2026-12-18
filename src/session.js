@@ -30,7 +30,7 @@ export class Session {
     this.liveDistribution = false;
     /** Ids of the Players the Facilitator appointed to open and close Steps in their place. */
     this.coFacilitators = [];
-    /** Interface language of the Session, never locked; an unsupported initial value falls back to English. */
+    /** Interface language of the Session, never locked; an unsupported initial value falls back to the default language. */
     this.language = isSupportedLanguage(language) ? language : DEFAULT_LANGUAGE;
   }
 
@@ -366,7 +366,8 @@ export class Session {
   }
 
   static restore(data) {
-    return Object.assign(Object.create(Session.prototype), data);
+    // A Session saved before the language setting existed was shown in English.
+    return Object.assign(Object.create(Session.prototype), { language: "en" }, data);
   }
 
   /** What a Player is allowed to see. */

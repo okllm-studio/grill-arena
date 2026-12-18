@@ -46,22 +46,15 @@ The interface is in French by default: new Sessions start in French unless `GRIL
   - « Le but : obtenir un consensus, c'est-à-dire des spécifications ou un plan d'action sur lesquels tout le monde est d'accord. »
   - English: the same text, translated faithfully (button "About", title "The idea").
 - **No server change for the panel**: it is purely client-side; the API and the Summary are untouched.
-- **Default language French**: the catalogue distinguishes two notions that a single constant carries today: the *default language* (French: initial language of a new Session when `GRILL_LANG` is unset or unsupported, language of the page while no Session is loaded, default of the translation functions) and the *fallback language* (English, the reference catalogue used when a key is missing from another language). `GRILL_LANG=en` still selects English; the Facilitator can still switch at any time. Sessions already stored keep their language.
+- **Default language French**: the catalogue distinguishes two notions: the *default language* (French: initial language of a new Session when `GRILL_LANG` is unset or unsupported, language of the page while no Session is loaded, default of the translation functions) and the *fallback language* (English, the reference catalogue used when a key is missing from another language). `GRILL_LANG=en` still selects English; the Facilitator can still switch at any time. Sessions already stored keep their language; one stored before the language setting existed was in English and stays so.
 
 ## Testing Decisions
 
 - A good test checks behaviour visible from outside (catalogue contents, what the page shows), not internal flags.
 - The catalogue is the tested seam for the panel: the existing tests already check that every key exists in both languages and that placeholders match. No new automated test for the panel.
 - Default language: tested at the existing seams. Catalogue tests: the translator answers in French by default and for an unknown language, and a key missing from a language still falls back to English. API tests: a new Session without a configured language is in French; with `en` it is in English; with an unsupported value it is in French. Existing tests that assume English by default are updated, not deleted.
-- The repository has no interface test harness; building one for a text panel is not worth it. The panel behaviour is checked by hand:
-  - [ ] On a Player page not yet joined, the About panel is open, in the interface language.
-  - [ ] Same while the Facilitator has not started the Session.
-  - [ ] Joining closes it; the button reopens and closes it.
-  - [ ] Closed by the Player on the home page, it stays closed across live updates (SSE redraws).
-  - [ ] On the Facilitator page it is closed by default and the button opens it.
-  - [ ] Switching the interface language updates the button and the text.
-  - [ ] The Rules panel is unchanged and both panels can be open together.
-- [ ] Without `GRILL_LANG`, the page before any Session and a new Session are in French; with `GRILL_LANG=en`, in English.
+- The repository has no interface test harness; building one for a text panel is not worth it. The panel behaviour is checked by hand: open on a Player page not yet joined (also before the Session starts) and closed on joining; a Player's choice kept across live updates; closed by default on the Facilitator page; button and text follow the interface language; the Rules panel unchanged.
+- A Session stored before the language setting existed reloads in English (API test).
 
 ## Out of Scope
 
@@ -72,5 +65,4 @@ The interface is in French by default: new Sessions start in French unless `GRIL
 
 ## Further Notes
 
-- The README and GLOSSARY.md may need a line mentioning the About panel if they list the header panels; check when implementing.
-- Documentation stating English as the default must be updated: the README (`GRILL_LANG` row, interface language section), the server startup comment, and the grilling-arena skill (which mentions `GRILL_LANG` as the default language of the Summary, still true but to check).
+- `GRILL_LANG` only sets the language of new Sessions: a page without a loaded Session is always in the default language.

@@ -388,18 +388,18 @@ export const catalogues = {
   },
 };
 
-const known = (lang) => (Object.hasOwn(catalogues, lang) ? lang : DEFAULT_LANGUAGE);
+const supportedOrDefault = (lang) => (Object.hasOwn(catalogues, lang) ? lang : DEFAULT_LANGUAGE);
 
 /** Text of `key` in `lang` (the default language if unknown), `{placeholders}` filled from `params`. A missing key falls back to English, then to the key itself. */
 export function t(key, params = {}, lang = DEFAULT_LANGUAGE) {
-  const text = catalogues[known(lang)][key] ?? catalogues[FALLBACK_LANGUAGE][key] ?? key;
+  const text = catalogues[supportedOrDefault(lang)][key] ?? catalogues[FALLBACK_LANGUAGE][key] ?? key;
   return text.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));
 }
 
 /** "1 Point", "2 Points": `noun` is a key prefix with `.one` and `.other` forms. */
 export function plural(n, noun, lang = DEFAULT_LANGUAGE) {
   const size = Math.abs(n);
-  const singular = known(lang) === "fr" ? size <= 1 : size === 1;
+  const singular = supportedOrDefault(lang) === "fr" ? size <= 1 : size === 1;
   return t(`${noun}.${singular ? "one" : "other"}`, { n }, lang);
 }
 

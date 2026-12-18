@@ -1395,6 +1395,23 @@ test("the Summary is generated in the Session language, on the end page and in C
   assert.equal((await alice.state()).session.summary, body.summary);
 });
 
+test("a Session saved before the language setting existed reloads in English, its language at the time", async () => {
+  await claude.startSession("Arena");
+  await setLanguage("fr");
+  const { id: savedId } = (await request("GET", "/api/state", { token: TOKEN })).body.session;
+  await server.close();
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".json"))) {
+    const data = JSON.parse(await readFile(join(dir, file), "utf8"));
+    delete data.language;
+    await writeFile(join(dir, file), JSON.stringify(data));
+  }
+  await restartWith();
+  assert.equal((await manager.load(savedId)).status, 200);
+
+  assert.equal((await request("GET", "/api/state")).body.session.language, "en");
+  assert.ok((await claude.end()).body.summary.startsWith("# Summary: Arena"));
+});
+
 test("the Summary stays in English when the language is English", async () => {
   await claude.startSession("Arena");
   const { body } = await claude.end();

@@ -9,6 +9,7 @@ import { writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cloudflaredOpener } from "./cloudflared.js";
 import { start } from "./server.js";
 import { playerUrls } from "./urls.js";
 
@@ -23,7 +24,17 @@ const addresses = Object.values(networkInterfaces())
   .map((i) => i.address);
 const publicAddress = process.env.GRILL_ARENA_PUBLIC_URL;
 
-const server = await start({ port, dir, token, addresses, publicAddress, language: process.env.GRILL_LANG });
+// No cloudflared survives the server: killed on normal exit and on an uncaught exception
+// (SIGINT and SIGTERM go through the close below, then exit). SIGKILL cannot be caught.
+const openRemoteAccess = cloudflaredOpener();
+process.on("exit", openRemoteAccess.stopAll);
+process.on("uncaughtException", (error) => {
+  openRemoteAccess.stopAll();
+  console.error(error);
+  process.exit(1);
+});
+
+const server = await start({ port, dir, token, addresses, publicAddress, openRemoteAccess, language: process.env.GRILL_LANG });
 
 // The token is also written to disk, readable by the user only,
 // so that the skill finds it when the server is already running.

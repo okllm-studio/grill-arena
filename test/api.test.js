@@ -1687,21 +1687,21 @@ test("a failed opening leaves Remote access closed, with the reason, and Players
   const opener = fakeOpener();
   await startWithOpener(opener);
 
-  const [answer] = await Promise.all([remoteAccess.open(), opener.fail("Cloudflare cannot be reached")]);
+  const [answer] = await Promise.all([remoteAccess.open(), opener.fail("exited")]);
 
   assert.equal(answer.status, 502);
-  assert.equal(answer.body.error, "Cloudflare cannot be reached");
+  assert.equal(answer.body.error, "exited");
   assert.deepEqual(await remoteAccess.info(), {
     playerUrls: [localUrl()],
-    remoteAccess: { state: "closed", reason: "Cloudflare cannot be reached" },
+    remoteAccess: { state: "closed", reason: "exited" },
   });
 });
 
 test("the last Remote access reason is kept until the next opening attempt", async () => {
   const opener = fakeOpener();
   await startWithOpener(opener);
-  await Promise.all([remoteAccess.open(), opener.fail("Timeout")]);
-  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "closed", reason: "Timeout" });
+  await Promise.all([remoteAccess.open(), opener.fail("timeout")]);
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "closed", reason: "timeout" });
 
   const pending = remoteAccess.open();
   while (opener.attempts() === 0) await new Promise((r) => setTimeout(r, 5));
@@ -1740,11 +1740,11 @@ test("closing Remote access closes the tunnel and puts the local address back fi
 test("closing a closed Remote access is accepted and changes nothing", async () => {
   const opener = fakeOpener();
   await startWithOpener(opener);
-  await Promise.all([remoteAccess.open(), opener.fail("Timeout")]);
+  await Promise.all([remoteAccess.open(), opener.fail("timeout")]);
 
   assert.equal((await remoteAccess.close()).status, 200);
 
-  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "closed", reason: "Timeout" });
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "closed", reason: "timeout" });
 });
 
 test("reopened, Remote access gets a new Public address", async () => {
@@ -1768,7 +1768,7 @@ test("a drop puts Remote access back to closed with a warning, and nothing reope
   const info = await remoteAccess.info();
   assert.deepEqual(info.playerUrls, [localUrl()]);
   assert.equal(info.remoteAccess.state, "closed");
-  assert.equal(typeof info.remoteAccess.warning, "string");
+  assert.equal(info.remoteAccess.warning, "dropped");
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(opener.attempts(), 0);
   assert.equal((await remoteAccess.info()).remoteAccess.state, "closed");

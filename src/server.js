@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { cloudflaredOpener } from "./cloudflared.js";
 import { Session, Refusal } from "./session.js";
 import { createStorage } from "./storage.js";
 import { playerUrls } from "./urls.js";
@@ -15,21 +16,17 @@ const clientFiles = {
 
 /**
  * Remote access opener: given the local port, opens a quick tunnel to it.
- * Rejects with an Error whose message is a short reason when it fails.
+ * Rejects with an Error whose message is a reason code when it fails: `download-failed`, `timeout`,
+ * `exited` or `unavailable` (translated by the Facilitator page, like the `dropped` warning).
  * @typedef {(port: number) => Promise<{publicAddress: string, close: () => Promise<void> | void, onDrop: (listener: () => void) => void}>} RemoteAccessOpener
  */
-
-/** Default opener until the real `cloudflared` one exists. @type {RemoteAccessOpener} */
-const unavailableOpener = async () => {
-  throw new Error("Remote access is not available yet");
-};
 
 /**
  * @param {{port: number, dir: string, token: string, host?: string, addresses?: string[], publicAddress?: string,
  *   openRemoteAccess?: RemoteAccessOpener, language?: string}} options
  *   `addresses`: local network addresses shown to Players (127.0.0.1 when there is none).
  *   `publicAddress`: Public address provided from outside at startup: Remote access is then external.
- *   `openRemoteAccess`: opens Remote access when the Facilitator asks for it.
+ *   `openRemoteAccess`: opens Remote access when the Facilitator asks for it (default: a `cloudflared` quick tunnel).
  *   `language`: initial language of new Sessions (an unsupported value means French).
  * @returns {Promise<{url: string, port: number, close: () => Promise<void>}>}
  */
@@ -40,7 +37,7 @@ export async function start({
   host = "0.0.0.0",
   addresses = [],
   publicAddress,
-  openRemoteAccess = unavailableOpener,
+  openRemoteAccess = cloudflaredOpener(),
   language,
 }) {
   const storage = createStorage(dir);
@@ -245,7 +242,7 @@ export async function start({
     handle.onDrop(() => {
       if (tunnel !== handle) return;
       tunnel = null;
-      setRemoteAccess({ state: "closed", warning: "Remote access dropped" });
+      setRemoteAccess({ state: "closed", warning: "dropped" });
     });
     setRemoteAccess({ state: "open", publicAddress: handle.publicAddress });
     res.json({ publicAddress: handle.publicAddress });

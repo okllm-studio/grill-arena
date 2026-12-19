@@ -23,9 +23,19 @@ Repository: the grill-arena clone this skill is installed from (resolve the syml
 
 1. If `.port` exists and `curl -s http://127.0.0.1:<port>/api/state` answers, reuse that server; the token is in `.token`.
 2. Otherwise run `npm start` in the repository **in the background** (`run_in_background`), then read `.token` and `.port`.
-3. Give the user the Facilitator URL printed at startup (`…/?token=…`): the Facilitator page shows the URL and the QR code for the Players.
+3. Give the user the Facilitator URL printed at startup (`…/?token=…`), or `http://127.0.0.1:<port>/?token=<token>` for a reused server: the Facilitator page shows the addresses and the QR code for the Players. When you started the server at step 2, also open that URL in the browser with the OS command (`xdg-open` on Linux, `open` on macOS, `start ""` on Windows); a reused server already has its page open, so only print the URL.
 
 All the requests below carry `authorization: Bearer <token>` and `content-type: application/json`, on `http://127.0.0.1:<port>`.
+
+### Remote access, on request only
+
+Remote access lets Players outside the local network join through a Public address. The Facilitator opens it with the switch on their page; open it yourself only when they ask you to, so a Session on the local network starts without an extra question.
+
+`POST /api/remote-access/opening`, **in the background** or with a timeout of at least two minutes: the first opening downloads `cloudflared` and can take a while. Answers:
+
+- 200 `{"publicAddress": "…"}`: give the Public address; the Facilitator page now shows it first, with its QR code.
+- 502 `{"error": "<reason>"}`: Remote access stays closed; explain the reason in one sentence, and say the Session goes on over the local network. `download-failed`: `cloudflared` could not be downloaded; `timeout`: Cloudflare gave no Public address in time; `exited`: `cloudflared` stopped, usually no Internet or a network blocking Cloudflare; `unavailable`: Remote access cannot run on this machine.
+- 409: Remote access is already open or opening, or the Public address is external (provided at startup); `GET /api/info` gives the current `remoteAccess` (`state`, `publicAddress`) to report.
 
 ## 2. Session
 

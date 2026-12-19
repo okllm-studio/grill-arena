@@ -1882,3 +1882,113 @@ async function listenEvents() {
     stop: () => controller.abort(),
   };
 }
+
+// --- Awaited Players and Complete questions ------------------------------------
+
+/** The Question q1 of the current Step, as the Facilitator sees it. */
+const facilitatorQ1 = async () => (await facilitator.state()).step.questions[0];
+
+test("the Facilitator sees who is awaited once the majority has answered: none at 1/3, one name at 2/3", async () => {
+  await claude.startSession();
+  const { body: step } = await claude.publishOpen(stepFixture());
+  const alice = await joinAs("alice");
+  const bob = await joinAs("bob");
+  await joinAs("carol");
+
+  await alice.answer(step.id, "q1", { option: "A" });
+  assert.equal((await facilitatorQ1()).awaited, undefined);
+
+  await bob.answer(step.id, "q1", { option: "B" });
+  assert.deepEqual((await facilitatorQ1()).awaited, ["carol"]);
+});
+
+test("the awaited Players are shown to the Facilitator and to a Co-facilitator, never to a plain Player", async () => {
+  await claude.startSession();
+  const { body: step } = await claude.publishOpen(stepFixture());
+  const alice = await joinAs("alice");
+  const bob = await joinAs("bob");
+  await joinAs("carol");
+  assert.equal((await appoint(alice.id)).status, 200);
+
+  await alice.answer(step.id, "q1", { option: "A" });
+  await bob.answer(step.id, "q1", { option: "A" });
+
+  assert.deepEqual((await alice.state()).step.questions[0].awaited, ["carol"]);
+  assert.equal("awaited" in (await bob.state()).step.questions[0], false);
+});
+
+test("the awaited rule over Session sizes: at most two missing, never more missing than answered, names sorted", async () => {
+  // [Players who joined, Players who answer, awaited nicknames or undefined]
+  const cases = [
+    [["zoe", "yan"], [], undefined],
+    [["zoe", "yan"], ["zoe"], ["yan"]],
+    [["zoe", "yan", "xia", "wes"], ["zoe", "yan"], ["wes", "xia"]],
+    [["zoe", "yan", "xia", "wes"], ["zoe", "yan", "xia"], ["wes"]],
+    [["zoe", "yan", "xia", "wes", "val"], ["zoe", "yan"], undefined],
+    [["zoe", "yan", "xia", "wes", "val"], ["zoe", "yan", "xia"], ["val", "wes"]],
+    [["zoe", "yan", "xia", "wes", "val"], ["zoe", "yan", "xia", "wes", "val"], undefined],
+  ];
+  for (const [joined, answering, expected] of cases) {
+    await claude.startSession();
+    const { body: step } = await claude.publishOpen(stepFixture());
+    const players = Object.fromEntries(await Promise.all(joined.map(async (n) => [n, await joinAs(n)])));
+    for (const n of answering) await players[n].answer(step.id, "q1", { option: "A" });
+    assert.deepEqual((await facilitatorQ1()).awaited, expected, `${answering.length}/${joined.length}`);
+  }
+});
+
+test("an Abstention is an answer and removes the Player from the awaited ones, a Comment alone does not", async () => {
+  await claude.startSession();
+  const { body: step } = await claude.publishOpen(stepFixture());
+  const alice = await joinAs("alice");
+  const bob = await joinAs("bob");
+  const carol = await joinAs("carol");
+
+  await alice.answer(step.id, "q1", { option: "A" });
+  await bob.answer(step.id, "q1", { abstain: true });
+  await carol.answer(step.id, "q1", { comment: "Not sure yet" });
+  assert.deepEqual((await facilitatorQ1()).awaited, ["carol"]);
+});
+
+test("a Question is complete, for every Player, once every Player of the Session has voted or abstained", async () => {
+  await claude.startSession();
+  const { body: step } = await claude.publishOpen(stepFixture());
+  const alice = await joinAs("alice");
+  const bob = await joinAs("bob");
+
+  await alice.answer(step.id, "q1", { option: "A" });
+  assert.equal((await bob.state()).step.questions[0].complete, false);
+
+  await bob.answer(step.id, "q1", { abstain: true });
+  assert.equal((await bob.state()).step.questions[0].complete, true);
+  assert.equal((await facilitatorQ1()).complete, true);
+});
+
+test("a Player who joins after the Opening is awaited and makes the Question incomplete again", async () => {
+  await claude.startSession();
+  const { body: step } = await claude.publishOpen(stepFixture());
+  const alice = await joinAs("alice");
+  const bob = await joinAs("bob");
+  await alice.answer(step.id, "q1", { option: "A" });
+  await bob.answer(step.id, "q1", { option: "A" });
+  assert.equal((await facilitatorQ1()).complete, true);
+
+  await joinAs("carol");
+  const q1 = await facilitatorQ1();
+  assert.equal(q1.complete, false);
+  assert.deepEqual(q1.awaited, ["carol"]);
+});
+
+test("once the Step is closed, its Questions carry neither awaited Players nor the complete flag", async () => {
+  await claude.startSession();
+  const { body: step } = await claude.publishOpen(stepFixture());
+  const alice = await joinAs("alice");
+  await joinAs("bob");
+  await alice.answer(step.id, "q1", { option: "A" });
+  assert.deepEqual((await facilitatorQ1()).awaited, ["bob"]);
+
+  assert.equal((await facilitator.close(step.id)).status, 200);
+  const q1 = await facilitatorQ1();
+  assert.equal("awaited" in q1, false);
+  assert.equal("complete" in q1, false);
+});

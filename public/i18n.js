@@ -93,6 +93,7 @@ export const catalogues = {
     "comment.stepClosed": "Step closed before sending: copy your text.",
     "question.abstain": "I abstain",
     "question.voted": "{voters}/{players} voted",
+    "question.awaited": "waiting for: {names}",
     "question.distribution": "Distribution: {distribution}",
     "question.commentLabel": "Comment (passed on to Claude, visible at closing)",
     "question.voteSaved": "Answer saved, you can change it until the closing.",
@@ -145,6 +146,7 @@ export const catalogues = {
     "controls.tiebreak": "Break the tie on \"{heading}\"",
     "controls.closingHint": "Only tick the Questions where no Option fits; the others are settled by the Votes (a split vote is settled verbally). Normally, tick nothing.",
     "controls.close": "Close the Step",
+    "controls.complete": "Questions complete: {complete}/{total}",
 
     // --- "Facilitator" tab ---
     "next.label": "Next action:",
@@ -299,6 +301,7 @@ export const catalogues = {
     "comment.stepClosed": "Étape clôturée avant l’envoi : copiez votre texte.",
     "question.abstain": "Je m’abstiens",
     "question.voted": "{voters}/{players} ont voté",
+    "question.awaited": "reste : {names}",
     "question.distribution": "Répartition : {distribution}",
     "question.commentLabel": "Commentaire (transmis à Claude, visible à la clôture)",
     "question.voteSaved": "Réponse enregistrée, vous pouvez la modifier jusqu’à la clôture.",
@@ -351,6 +354,7 @@ export const catalogues = {
     "controls.tiebreak": "Départager « {heading} »",
     "controls.closingHint": "Ne cochez que les Questions où aucune Option ne convient ; les autres sont tranchées par les Votes (un vote partagé se tranche à l’oral). Normalement, ne cochez rien.",
     "controls.close": "Clôturer l’Étape",
+    "controls.complete": "Questions complètes : {complete}/{total}",
 
     // --- "Facilitator" tab ---
     "next.label": "Prochaine action :",

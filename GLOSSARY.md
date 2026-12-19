@@ -39,6 +39,10 @@ _Avoid_: validation, launch
 **Question**:
 A decision to settle within a Step, with closed Options.
 
+**Complete question**:
+A Question of the open Step to which every Player of the Session has answered, with a Vote or an Abstention. It is a provisional state: answers can still change, and a Player who joins makes it incomplete again. Only a Step closes, never a single Question.
+_Avoid_: closed question, answered question
+
 **Number**:
 The rank of a Question in the Session, continuous from one Step to the next; a re-asked Question gets a new Number.
 

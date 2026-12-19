@@ -262,6 +262,20 @@ export class Session {
     return present.filter((id) => !(id in step.votes[question.id]) && !(id in abstained));
   }
 
+  /**
+   * `{awaited}`: nicknames of the Players of the Session who have neither voted nor abstained on a Question, in
+   * alphabetical order, once at most two are missing and no more are missing than have answered; `{}` otherwise.
+   */
+  awaitedIn(step, question, abstained, answered) {
+    const missing = this.players.length - answered;
+    if (missing < 1 || missing > 2 || missing > answered) return {};
+    const awaited = this.players
+      .filter((p) => !(p.id in step.votes[question.id]) && !(p.id in abstained))
+      .map((p) => p.nickname)
+      .sort((a, b) => a.localeCompare(b));
+    return { awaited };
+  }
+
   /** Number of Votes per Option of a Question, without Abstentions. */
   distributionOf(step, question) {
     const distribution = Object.fromEntries(question.options.map((o) => [o.id, 0]));
@@ -417,6 +431,10 @@ export class Session {
             myVote: step.votes[q.id][playerId] ?? null,
             myAbstention: playerId in abstained,
             myComment: step.comments[q.id][playerId] ?? "",
+            ...(step.state === "open" && { complete: this.players.length > 0 && voters === this.players.length }),
+            ...(step.state === "open" &&
+              (facilitator || this.isCoFacilitator(playerId)) &&
+              this.awaitedIn(step, q, abstained, voters)),
             ...(step.state === "open" &&
               this.liveDistribution &&
               voters * 2 >= this.players.length && { distribution: this.distributionOf(step, q) }),

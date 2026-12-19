@@ -91,6 +91,9 @@ input, textarea, select {
 .facilitator .remote-access { margin-bottom: 8px; }
 .facilitator .remote-access .counter { margin: 0 0 4px; }
 .facilitator .remote-access .status { margin: 8px 0 0; }
+/* A Complete question of the open Step: every Player has answered. */
+.card.complete { border: 2px solid var(--success); }
+
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
 
 .body-text :first-child { margin-top: 0; }

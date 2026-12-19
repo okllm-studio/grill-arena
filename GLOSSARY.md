@@ -100,6 +100,16 @@ _Avoid_: silent abstention
 **Comment**:
 A free text a Player adds to a Question; it is passed on to Claude and does not count as a Vote.
 
+### Access
+
+**Remote access**:
+The way Players outside the local network join, through a temporary Public address. The Facilitator opens and closes it; it belongs to the running server, not to a Session, so it survives Shelving and Reopening and ends when the server stops. Reopened, it gets a new Public address. When the Public address is provided from outside, Remote access is open from the start and cannot be closed from the page.
+_Avoid_: tunnel, public link
+
+**Public address**:
+The address Players outside the local network use while Remote access is open; the Facilitator's link never uses it.
+_Avoid_: tunnel URL
+
 ### Score
 
 **Point**:

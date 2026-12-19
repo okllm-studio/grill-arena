@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { Session, Refusal } from "./session.js";
 import { createStorage } from "./storage.js";
+import { playerUrls } from "./urls.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const clientFiles = {
@@ -13,12 +14,35 @@ const clientFiles = {
 };
 
 /**
- * @param {{port: number, dir: string, token: string, host?: string, playerUrls?: string[], language?: string}} options
- *   `playerUrls`: addresses to show (and as a QR code) on the Facilitator's page.
+ * Remote access opener: given the local port, opens a quick tunnel to it.
+ * Rejects with an Error whose message is a short reason when it fails.
+ * @typedef {(port: number) => Promise<{publicAddress: string, close: () => Promise<void> | void, onDrop: (listener: () => void) => void}>} RemoteAccessOpener
+ */
+
+/** Default opener until the real `cloudflared` one exists. @type {RemoteAccessOpener} */
+const unavailableOpener = async () => {
+  throw new Error("Remote access is not available yet");
+};
+
+/**
+ * @param {{port: number, dir: string, token: string, host?: string, addresses?: string[], publicAddress?: string,
+ *   openRemoteAccess?: RemoteAccessOpener, language?: string}} options
+ *   `addresses`: local network addresses shown to Players (127.0.0.1 when there is none).
+ *   `publicAddress`: Public address provided from outside at startup: Remote access is then external.
+ *   `openRemoteAccess`: opens Remote access when the Facilitator asks for it.
  *   `language`: initial language of new Sessions (an unsupported value means French).
  * @returns {Promise<{url: string, port: number, close: () => Promise<void>}>}
  */
-export async function start({ port, dir, token, host = "0.0.0.0", playerUrls = [], language }) {
+export async function start({
+  port,
+  dir,
+  token,
+  host = "0.0.0.0",
+  addresses = [],
+  publicAddress,
+  openRemoteAccess = unavailableOpener,
+  language,
+}) {
   const storage = createStorage(dir);
   /** The loaded Session: none at startup, the Facilitator picks one from the Session list. */
   let session = null;
@@ -26,6 +50,14 @@ export async function start({ port, dir, token, host = "0.0.0.0", playerUrls = [
   const waiting = new Map();
   /** SSE streams opened by the pages */
   const subscribers = new Set();
+  /**
+   * Remote access belongs to the server, not to the Session: never stored, untouched by the Session routes.
+   * `state`: closed, opening, open or external; `reason`: last failed opening; `warning`: last drop.
+   */
+  let remoteAccess = publicAddress?.trim() ? { state: "external", publicAddress: publicAddress.trim() } : { state: "closed" };
+  /** Handle of the open Remote access, to close it. */
+  let tunnel = null;
+  let closing = false;
   const app = express();
   app.use(express.json());
   app.use(express.static(join(root, "public")));
@@ -188,7 +220,55 @@ export async function start({ port, dir, token, host = "0.0.0.0", playerUrls = [
     res.json(activeSession().result(req.params.id));
   });
 
-  app.get("/api/info", facilitatorOnly, (req, res) => res.json({ playerUrls }));
+  // Every change of Remote access state is signalled so that the Facilitator page re-reads its info.
+  const setRemoteAccess = (next) => {
+    remoteAccess = next;
+    for (const subscriber of subscribers) subscriber.write("event: remote-access\ndata: {}\n\n");
+  };
+
+  app.post("/api/remote-access/opening", facilitatorOnly, async (req, res) => {
+    if (remoteAccess.state === "external") throw new Refusal(409, "The Public address is external");
+    if (remoteAccess.state !== "closed") throw new Refusal(409, `Remote access is already ${remoteAccess.state}`);
+    setRemoteAccess({ state: "opening" });
+    let handle;
+    try {
+      handle = await openRemoteAccess(actualPort);
+    } catch (error) {
+      setRemoteAccess({ state: "closed", reason: error?.message || String(error) });
+      return res.status(502).json({ error: remoteAccess.reason });
+    }
+    if (closing) {
+      await handle.close();
+      return res.status(503).json({ error: "The server is stopping" });
+    }
+    tunnel = handle;
+    handle.onDrop(() => {
+      if (tunnel !== handle) return;
+      tunnel = null;
+      setRemoteAccess({ state: "closed", warning: "Remote access dropped" });
+    });
+    setRemoteAccess({ state: "open", publicAddress: handle.publicAddress });
+    res.json({ publicAddress: handle.publicAddress });
+  });
+
+  app.post("/api/remote-access/closing", facilitatorOnly, async (req, res) => {
+    if (remoteAccess.state === "external") throw new Refusal(409, "The Public address is external");
+    if (remoteAccess.state === "opening") throw new Refusal(409, "Remote access is opening");
+    if (tunnel) {
+      const handle = tunnel;
+      tunnel = null;
+      await handle.close();
+      setRemoteAccess({ state: "closed" });
+    }
+    res.json({ state: "closed" });
+  });
+
+  app.get("/api/info", facilitatorOnly, (req, res) =>
+    res.json({
+      playerUrls: playerUrls({ port: actualPort, addresses, publicAddress: remoteAccess.publicAddress }),
+      remoteAccess,
+    }),
+  );
 
   app.post("/api/session/statistics", facilitatorOnly, (req, res) => {
     activeSession().publishStatistics();
@@ -237,11 +317,18 @@ export async function start({ port, dir, token, host = "0.0.0.0", playerUrls = [
   return {
     url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
-    close: () =>
-      new Promise((resolve) => {
+    close: async () => {
+      closing = true;
+      if (tunnel) {
+        const handle = tunnel;
+        tunnel = null;
+        await handle.close();
+      }
+      await new Promise((resolve) => {
         http.closeAllConnections();
         http.close(() => resolve());
-      }),
+      });
+    },
   };
 }
 

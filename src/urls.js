@@ -1,12 +1,13 @@
-// Addresses to show to Players: the public URL (tunnel) if set, otherwise the local network addresses.
+// Addresses to show to Players: the Public address first when there is one, then the local network addresses.
 
 /**
- * @param {{port: number, addresses: string[], publicUrl?: string}} options
+ * @param {{port: number, addresses: string[], publicAddress?: string}} options
  * @returns {string[]}
  */
-export function playerUrls({ port, addresses, publicUrl }) {
-  const url = publicUrl?.trim();
-  if (url) return [url.endsWith("/") ? url : `${url}/`];
+export function playerUrls({ port, addresses, publicAddress }) {
   const hosts = addresses.length ? addresses : ["127.0.0.1"];
-  return hosts.map((host) => `http://${host}:${port}/`);
+  const local = hosts.map((host) => `http://${host}:${port}/`);
+  const url = publicAddress?.trim();
+  if (!url) return local;
+  return [url.endsWith("/") ? url : `${url}/`, ...local];
 }

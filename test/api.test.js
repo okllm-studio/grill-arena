@@ -1580,3 +1580,284 @@ test("Claude's creation of a Session still replaces the loaded one, which stays 
   assert.equal((await manager.load(interrupted)).status, 200);
   assert.equal((await alice.state()).session.title, "Interrupted");
 });
+
+// --- Remote access -------------------------------------------------------------
+
+/**
+ * A Remote access opener driven by the test: each opening attempt waits until the test
+ * resolves it with a Public address or rejects it with a reason; an open one can drop.
+ */
+function fakeOpener() {
+  const attempts = [];
+  const opened = [];
+  let notify = () => {};
+  const open = (port) =>
+    new Promise((resolve, reject) => {
+      attempts.push({ port, resolve, reject });
+      notify();
+    });
+  const nextAttempt = async () => {
+    while (attempts.length === 0) await new Promise((r) => (notify = r));
+    return attempts.shift();
+  };
+  return {
+    open,
+    /** Lets the pending opening succeed with this Public address. */
+    succeed: async (publicAddress) => {
+      const attempt = await nextAttempt();
+      const tunnel = { publicAddress, closed: false, dropListeners: [] };
+      opened.push(tunnel);
+      attempt.resolve({
+        publicAddress,
+        close: async () => {
+          tunnel.closed = true;
+        },
+        onDrop: (listener) => tunnel.dropListeners.push(listener),
+      });
+      return tunnel;
+    },
+    /** Lets the pending opening fail with this reason. */
+    fail: async (reason) => (await nextAttempt()).reject(new Error(reason)),
+    /** The last opened Remote access drops by itself. */
+    drop: () => {
+      const tunnel = opened.at(-1);
+      for (const listener of tunnel.dropListeners) listener();
+    },
+    attempts: () => attempts.length,
+  };
+}
+
+const LOCAL = "192.168.1.10";
+
+async function startWithOpener(opener, options = {}) {
+  await server.close();
+  server = await start({ port: 0, dir, token: TOKEN, language: "en", addresses: [LOCAL], openRemoteAccess: opener.open, ...options });
+}
+
+const remoteAccess = {
+  open: (token = TOKEN, body) => request("POST", "/api/remote-access/opening", { token, body }),
+  close: (token = TOKEN, body) => request("POST", "/api/remote-access/closing", { token, body }),
+  info: async () => (await request("GET", "/api/info", { token: TOKEN })).body,
+};
+
+const localUrl = () => `http://${LOCAL}:${server.port}/`;
+
+/** Opens Remote access through the API, the fake opener answering with this Public address. */
+async function openRemoteAccess(opener, publicAddress = "https://abc.trycloudflare.com") {
+  const [answer, tunnel] = await Promise.all([remoteAccess.open(), opener.succeed(publicAddress)]);
+  assert.equal(answer.status, 200);
+  return { answer, tunnel };
+}
+
+test("the Facilitator opens Remote access: the Public address comes first, then the local addresses", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  assert.deepEqual(await remoteAccess.info(), {
+    playerUrls: [localUrl()],
+    remoteAccess: { state: "closed" },
+  });
+
+  const { answer } = await openRemoteAccess(opener);
+
+  assert.equal(answer.body.publicAddress, "https://abc.trycloudflare.com");
+  assert.deepEqual(await remoteAccess.info(), {
+    playerUrls: ["https://abc.trycloudflare.com/", localUrl()],
+    remoteAccess: { state: "open", publicAddress: "https://abc.trycloudflare.com" },
+  });
+});
+
+test("only the Facilitator opens or closes Remote access, not a Co-facilitator, a Player or nobody", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  await claude.startSession();
+  const bob = await joinAs("bob");
+  await request("PUT", `/api/session/co-facilitators/${bob.id}`, { token: TOKEN });
+  const alice = await joinAs("alice");
+
+  for (const action of [remoteAccess.open, remoteAccess.close]) {
+    assert.equal((await action(null, { player: bob.id })).status, 403);
+    assert.equal((await action(null, { player: alice.id })).status, 403);
+    assert.equal((await action(null)).status, 401);
+  }
+  assert.equal(opener.attempts(), 0);
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "closed" });
+});
+
+test("a failed opening leaves Remote access closed, with the reason, and Players keep the local address", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+
+  const [answer] = await Promise.all([remoteAccess.open(), opener.fail("Cloudflare cannot be reached")]);
+
+  assert.equal(answer.status, 502);
+  assert.equal(answer.body.error, "Cloudflare cannot be reached");
+  assert.deepEqual(await remoteAccess.info(), {
+    playerUrls: [localUrl()],
+    remoteAccess: { state: "closed", reason: "Cloudflare cannot be reached" },
+  });
+});
+
+test("the last Remote access reason is kept until the next opening attempt", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  await Promise.all([remoteAccess.open(), opener.fail("Timeout")]);
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "closed", reason: "Timeout" });
+
+  const pending = remoteAccess.open();
+  while (opener.attempts() === 0) await new Promise((r) => setTimeout(r, 5));
+
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "opening" });
+  await opener.succeed("https://abc.trycloudflare.com");
+  await pending;
+});
+
+test("opening while Remote access is opening or open is refused with 409", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+
+  const first = remoteAccess.open();
+  while (opener.attempts() === 0) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "opening" });
+  assert.equal((await remoteAccess.open()).status, 409);
+
+  await opener.succeed("https://abc.trycloudflare.com");
+  assert.equal((await first).status, 200);
+  assert.equal((await remoteAccess.open()).status, 409);
+  assert.equal(opener.attempts(), 0);
+});
+
+test("closing Remote access closes the tunnel and puts the local address back first", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  const { tunnel } = await openRemoteAccess(opener);
+
+  assert.equal((await remoteAccess.close()).status, 200);
+
+  assert.equal(tunnel.closed, true);
+  assert.deepEqual(await remoteAccess.info(), { playerUrls: [localUrl()], remoteAccess: { state: "closed" } });
+});
+
+test("closing a closed Remote access is accepted and changes nothing", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  await Promise.all([remoteAccess.open(), opener.fail("Timeout")]);
+
+  assert.equal((await remoteAccess.close()).status, 200);
+
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, { state: "closed", reason: "Timeout" });
+});
+
+test("reopened, Remote access gets a new Public address", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  await openRemoteAccess(opener, "https://first.trycloudflare.com");
+  await remoteAccess.close();
+
+  await openRemoteAccess(opener, "https://second.trycloudflare.com");
+
+  assert.deepEqual((await remoteAccess.info()).playerUrls, ["https://second.trycloudflare.com/", localUrl()]);
+});
+
+test("a drop puts Remote access back to closed with a warning, and nothing reopens it", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  await openRemoteAccess(opener);
+
+  opener.drop();
+
+  const info = await remoteAccess.info();
+  assert.deepEqual(info.playerUrls, [localUrl()]);
+  assert.equal(info.remoteAccess.state, "closed");
+  assert.equal(typeof info.remoteAccess.warning, "string");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(opener.attempts(), 0);
+  assert.equal((await remoteAccess.info()).remoteAccess.state, "closed");
+});
+
+test("Remote access survives loading, shelving and unloading a Session, and is never stored", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  await claude.startSession("First");
+  await openRemoteAccess(opener);
+  const open = { state: "open", publicAddress: "https://abc.trycloudflare.com" };
+
+  const { id } = (await request("GET", "/api/state", { token: TOKEN })).body.session;
+  assert.equal((await manager.unload()).status, 200);
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, open);
+  assert.equal((await manager.load(id)).status, 200);
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, open);
+  assert.equal((await manager.unload()).status, 200);
+  assert.equal((await manager.remove(id)).status, 200);
+  assert.deepEqual((await remoteAccess.info()).remoteAccess, open);
+
+  await claude.startSession("Second");
+  await manager.unload();
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".json"))) {
+    assert.doesNotMatch(await readFile(join(dir, file), "utf8"), /trycloudflare|remoteAccess/);
+  }
+});
+
+test("with an external Public address, Remote access is external from the start and cannot be opened or closed", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener, { publicAddress: "https://arena.example.org" });
+
+  assert.deepEqual(await remoteAccess.info(), {
+    playerUrls: ["https://arena.example.org/", localUrl()],
+    remoteAccess: { state: "external", publicAddress: "https://arena.example.org" },
+  });
+  assert.equal((await remoteAccess.open()).status, 409);
+  assert.equal((await remoteAccess.close()).status, 409);
+  assert.equal(opener.attempts(), 0);
+  assert.equal((await remoteAccess.info()).remoteAccess.state, "external");
+});
+
+test("closing the server closes an open Remote access", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  const { tunnel } = await openRemoteAccess(opener);
+
+  await server.close();
+
+  assert.equal(tunnel.closed, true);
+  server = await start({ port: 0, dir, token: TOKEN });
+});
+
+test("every change of Remote access state is signalled on the event stream", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  const events = await listenEvents();
+
+  const opening = remoteAccess.open();
+  await events.next("remote-access");
+  assert.equal((await remoteAccess.info()).remoteAccess.state, "opening");
+  await opener.succeed("https://abc.trycloudflare.com");
+  await opening;
+  await events.next("remote-access");
+  assert.equal((await remoteAccess.info()).remoteAccess.state, "open");
+
+  opener.drop();
+  await events.next("remote-access");
+  assert.equal((await remoteAccess.info()).remoteAccess.state, "closed");
+  events.stop();
+});
+
+/** Reads the event stream; `next(name)` resolves on the next event of that name not yet consumed. */
+async function listenEvents() {
+  const controller = new AbortController();
+  const response = await fetch(`${server.url}/api/events`, { signal: controller.signal });
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  return {
+    next: async (name) => {
+      const marker = `event: ${name}\n`;
+      while (!buffer.includes(marker)) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error("event stream ended");
+        buffer += decoder.decode(value);
+      }
+      buffer = buffer.slice(buffer.indexOf(marker) + marker.length);
+    },
+    stop: () => controller.abort(),
+  };
+}

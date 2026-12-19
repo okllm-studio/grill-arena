@@ -257,23 +257,34 @@ export class Session {
    * at the Opening of the Step (a Step saved without that list concerns every Player).
    */
   nonAnswersIn(step, question) {
-    const abstained = this.abstainedIn(step, question);
     const present = step.present ?? this.players.map((p) => p.id);
-    return present.filter((id) => !(id in step.votes[question.id]) && !(id in abstained));
+    return present.filter((id) => !this.hasAnswered(step, question, id));
+  }
+
+  /** Whether a Player answered a Question with a Vote or an Abstention. */
+  hasAnswered(step, question, playerId) {
+    return playerId in step.votes[question.id] || playerId in this.abstainedIn(step, question);
   }
 
   /**
-   * `{awaited}`: nicknames of the Players of the Session who have neither voted nor abstained on a Question, in
-   * alphabetical order, once at most two are missing and no more are missing than have answered; `{}` otherwise.
+   * What a Question of the open Step shows besides its counter, given its number of `answered` Players: whether it
+   * is complete (for everyone); to whoever leads the closing (`leading`), the awaited Players, in alphabetical order,
+   * once at most two are missing and no more are missing than have answered; the live distribution if enabled.
    */
-  awaitedIn(step, question, abstained, answered) {
+  openProgress(step, question, answered, { leading }) {
     const missing = this.players.length - answered;
-    if (missing < 1 || missing > 2 || missing > answered) return {};
-    const awaited = this.players
-      .filter((p) => !(p.id in step.votes[question.id]) && !(p.id in abstained))
-      .map((p) => p.nickname)
-      .sort((a, b) => a.localeCompare(b));
-    return { awaited };
+    const showAwaited = leading && missing >= 1 && missing <= 2 && missing <= answered;
+    return {
+      complete: this.players.length > 0 && missing === 0,
+      ...(showAwaited && {
+        awaited: this.players
+          .filter((p) => !this.hasAnswered(step, question, p.id))
+          .map((p) => p.nickname)
+          .sort((a, b) => a.localeCompare(b)),
+      }),
+      ...(this.liveDistribution &&
+        answered * 2 >= this.players.length && { distribution: this.distributionOf(step, question) }),
+    };
   }
 
   /** Number of Votes per Option of a Question, without Abstentions. */
@@ -431,13 +442,8 @@ export class Session {
             myVote: step.votes[q.id][playerId] ?? null,
             myAbstention: playerId in abstained,
             myComment: step.comments[q.id][playerId] ?? "",
-            ...(step.state === "open" && { complete: this.players.length > 0 && voters === this.players.length }),
             ...(step.state === "open" &&
-              (facilitator || this.isCoFacilitator(playerId)) &&
-              this.awaitedIn(step, q, abstained, voters)),
-            ...(step.state === "open" &&
-              this.liveDistribution &&
-              voters * 2 >= this.players.length && { distribution: this.distributionOf(step, q) }),
+              this.openProgress(step, q, voters, { leading: facilitator || this.isCoFacilitator(playerId) })),
             ...(step.state === "closed" && { result: this.questionResult(step, q) }),
           };
         }),

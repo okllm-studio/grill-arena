@@ -621,7 +621,7 @@ function renderControls() {
     <div ${controlsFolded ? "hidden" : ""}>
     <p class="counter">${t("controls.closingHint")}</p>
     <div>${reask}</div>${tiebreaks}</div>
-    <div class="actions"><span class="counter">${t("controls.complete", { complete: s.questions.filter((q) => q.complete).length, total: s.questions.length })}</span>
+    <div class="actions"><span class="counter">${t("controls.completeQuestions", { complete: s.questions.filter((q) => q.complete).length, total: s.questions.length })}</span>
       <button type="button" id="close-step">${t("controls.close")}</button></div>`;
   for (const c of controls.querySelectorAll("[data-reask]")) c.checked = checked.has(c.dataset.reask);
   for (const x of controls.querySelectorAll("[data-tiebreak]")) if (choices[x.dataset.tiebreak]) x.value = choices[x.dataset.tiebreak];

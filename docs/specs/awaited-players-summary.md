@@ -1,6 +1,4 @@
----
 label: implemented
----
 
 # Synthèse : Noms des Players qui n'ont pas encore répondu
 
@@ -22,12 +20,6 @@ label: implemented
 - **Q8 · Quel terme pour une Question à laquelle tous les Players ont répondu ?**: A. Question complète (recommandée)
 - **Q9 · Afficher le nombre de Questions complètes à côté du bouton de clôture ?**: A. Oui, à côté du bouton (recommandée)
 - **Q10 · Qui voit le cadre vert autour d'une Question complète ?**: A. Tous les Players (recommandée)
-
-## Tableau des scores
-
-1. siko: 10 (10 points)
-2. steph: 9 (9 points)
-
 
 ## Notes pour la spec
 

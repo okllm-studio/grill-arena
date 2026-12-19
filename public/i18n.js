@@ -146,7 +146,7 @@ export const catalogues = {
     "controls.tiebreak": "Break the tie on \"{heading}\"",
     "controls.closingHint": "Only tick the Questions where no Option fits; the others are settled by the Votes (a split vote is settled verbally). Normally, tick nothing.",
     "controls.close": "Close the Step",
-    "controls.complete": "Questions complete: {complete}/{total}",
+    "controls.completeQuestions": "{complete}/{total} Questions complete",
 
     // --- "Facilitator" tab ---
     "next.label": "Next action:",
@@ -354,7 +354,7 @@ export const catalogues = {
     "controls.tiebreak": "Départager « {heading} »",
     "controls.closingHint": "Ne cochez que les Questions où aucune Option ne convient ; les autres sont tranchées par les Votes (un vote partagé se tranche à l’oral). Normalement, ne cochez rien.",
     "controls.close": "Clôturer l’Étape",
-    "controls.complete": "Questions complètes : {complete}/{total}",
+    "controls.completeQuestions": "{complete}/{total} Questions complètes",
 
     // --- "Facilitator" tab ---
     "next.label": "Prochaine action :",

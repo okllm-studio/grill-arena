@@ -40,7 +40,7 @@ _Avoid_: validation, launch
 A decision to settle within a Step, with closed Options.
 
 **Complete question**:
-A Question of the open Step to which every Player of the Session has answered, with a Vote or an Abstention. It is a provisional state: answers can still change, and a Player who joins makes it incomplete again. Only a Step closes, never a single Question.
+A Question of the open Step that every Player of the Session has answered, with a Vote or an Abstention. It is a provisional state: answers can still change, and a Player who joins makes it incomplete again. Only a Step closes, never a single Question.
 _Avoid_: closed question, answered question
 
 **Number**:

@@ -185,6 +185,22 @@ export const catalogues = {
     "facilitator.revoke": "Revoke",
     "facilitator.appoint": "Appoint",
 
+    // --- Remote access (Facilitator page) ---
+    "remoteAccess.switch": "Remote access, for Players outside the local network",
+    "remoteAccess.state.closed": "Remote access closed",
+    "remoteAccess.state.opening": "Opening remote access…",
+    "remoteAccess.state.open": "Remote access open",
+    "remoteAccess.state.external": "External address",
+    "remoteAccess.confirmClose": "Close remote access? Players connected at a distance will be disconnected; Players on the local network stay connected.",
+    "remoteAccess.reason.download-failed": "Remote access could not open: the download of cloudflared failed.",
+    "remoteAccess.reason.timeout": "Remote access could not open: Cloudflare took too long to give an address.",
+    "remoteAccess.reason.exited": "Remote access could not open: no Internet connection, or the network blocks Cloudflare.",
+    "remoteAccess.reason.unavailable": "Remote access is not available on this server.",
+    "remoteAccess.reason.other": "Remote access could not open. Players on the local network can still join.",
+    "remoteAccess.warning.dropped": "Remote access dropped: Players at a distance are disconnected. Turn it on again to get a new address.",
+    "remoteAccess.warning.other": "Remote access closed unexpectedly: Players at a distance are disconnected.",
+    "notify.remoteAccessRefused": "Remote access: action refused",
+
     // --- Notifications ---
     "notify.promptRefused": "Prompt refused",
     "notify.sessionRefused": "Action refused",
@@ -372,6 +388,22 @@ export const catalogues = {
     "facilitator.confirmShelve": "Mettre de côté la Session « {title} » ?",
     "facilitator.revoke": "Révoquer",
     "facilitator.appoint": "Nommer",
+
+    // --- Remote access (Facilitator page) ---
+    "remoteAccess.switch": "Accès à distance, pour les Joueurs hors du réseau local",
+    "remoteAccess.state.closed": "Accès à distance fermé",
+    "remoteAccess.state.opening": "Ouverture de l’accès à distance…",
+    "remoteAccess.state.open": "Accès à distance ouvert",
+    "remoteAccess.state.external": "Adresse externe",
+    "remoteAccess.confirmClose": "Fermer l’accès à distance ? Les Joueurs connectés à distance seront déconnectés ; ceux du réseau local restent connectés.",
+    "remoteAccess.reason.download-failed": "L’accès à distance n’a pas pu s’ouvrir : le téléchargement de cloudflared a échoué.",
+    "remoteAccess.reason.timeout": "L’accès à distance n’a pas pu s’ouvrir : Cloudflare a mis trop de temps à donner une adresse.",
+    "remoteAccess.reason.exited": "L’accès à distance n’a pas pu s’ouvrir : pas de connexion Internet, ou le réseau bloque Cloudflare.",
+    "remoteAccess.reason.unavailable": "L’accès à distance n’est pas disponible sur ce serveur.",
+    "remoteAccess.reason.other": "L’accès à distance n’a pas pu s’ouvrir. Les Joueurs du réseau local peuvent toujours rejoindre.",
+    "remoteAccess.warning.dropped": "L’accès à distance est tombé : les Joueurs à distance sont déconnectés. Réactivez-le pour obtenir une nouvelle adresse.",
+    "remoteAccess.warning.other": "L’accès à distance s’est fermé de façon inattendue : les Joueurs à distance sont déconnectés.",
+    "notify.remoteAccessRefused": "Accès à distance : action refusée",
 
     // --- Notifications ---
     "notify.promptRefused": "Prompt refusé",

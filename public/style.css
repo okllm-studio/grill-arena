@@ -88,6 +88,9 @@ input, textarea, select {
 .facilitator .access { display: flex; gap: var(--space); align-items: center; flex-wrap: wrap; }
 .facilitator .qr svg { width: 120px; height: 120px; display: block; background: #fff; padding: 6px; border-radius: 6px; }
 .facilitator code { word-break: break-all; }
+.facilitator .remote-access { margin-bottom: 8px; }
+.facilitator .remote-access .counter { margin: 0 0 4px; }
+.facilitator .remote-access .status { margin: 8px 0 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
 
 .body-text :first-child { margin-top: 0; }

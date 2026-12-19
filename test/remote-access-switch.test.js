@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { remoteAccessSwitch } from "../public/remote-access.js";
+import { remoteAccessSwitch, remoteAccessRefusal } from "../public/remote-access.js";
 import { t } from "../public/i18n.js";
 
 test("closed Remote access: the switch is off and can be turned on, with nothing under it", () => {
@@ -63,4 +63,18 @@ test("a drop shows a warning that remote Players are cut off", () => {
     remoteAccessSwitch({ state: "closed", warning: "dropped" }, "en").notice,
     "Remote access dropped: Players at a distance are disconnected. Turn it on again to get a new address.",
   );
+});
+
+test("a refused Remote access action is told in the page's language, never with the server's English text", () => {
+  assert.equal(remoteAccessRefusal(409, "en"), "Remote access is changing state: its current state is shown again.");
+  assert.equal(remoteAccessRefusal(503, "fr"), "Le serveur s’arrête : l’accès à distance n’est plus disponible.");
+  assert.equal(remoteAccessRefusal(500, "en"), "Remote access: action refused");
+  for (const language of ["en", "fr"]) {
+    const texts = [409, 503, 500].map((status) => remoteAccessRefusal(status, language));
+    assert.equal(new Set(texts).size, 3, language);
+  }
+});
+
+test("a failed opening (502) gives no refusal message: its reason shows under the switch", () => {
+  assert.equal(remoteAccessRefusal(502, "en"), null);
 });

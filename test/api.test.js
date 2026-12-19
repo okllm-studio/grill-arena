@@ -1591,9 +1591,13 @@ function fakeOpener() {
   const attempts = [];
   const opened = [];
   let notify = () => {};
-  const open = (port) =>
+  /** Every opening attempt ever made, with the signal the server gave it. */
+  const history = [];
+  const open = (port, { signal } = {}) =>
     new Promise((resolve, reject) => {
-      attempts.push({ port, resolve, reject });
+      const attempt = { port, signal, resolve, reject };
+      attempts.push(attempt);
+      history.push(attempt);
       notify();
     });
   const nextAttempt = async () => {
@@ -1624,6 +1628,7 @@ function fakeOpener() {
       for (const listener of tunnel.dropListeners) listener();
     },
     attempts: () => attempts.length,
+    history,
   };
 }
 
@@ -1819,6 +1824,22 @@ test("closing the server closes an open Remote access", async () => {
   await server.close();
 
   assert.equal(tunnel.closed, true);
+  server = await start({ port: 0, dir, token: TOKEN });
+});
+
+test("closing the server while Remote access is opening aborts the opening", async () => {
+  const opener = fakeOpener();
+  await startWithOpener(opener);
+  const opening = remoteAccess.open().catch(() => {});
+  while (opener.attempts() === 0) await new Promise((r) => setTimeout(r, 5));
+  const [attempt] = opener.history;
+  assert.equal(attempt.signal.aborted, false);
+
+  await server.close();
+
+  assert.equal(attempt.signal.aborted, true);
+  attempt.reject(new Error("aborted"));
+  await opening;
   server = await start({ port: 0, dir, token: TOKEN });
 });
 

@@ -27,8 +27,8 @@ test("with a Public address and no local address, 127.0.0.1 still follows it", (
   ]);
 });
 
-test("a blank Public address is ignored", () => {
-  assert.deepEqual(playerUrls({ port: 4242, addresses: ["192.168.1.10"], publicAddress: "  " }), [
+test("an empty Public address is ignored", () => {
+  assert.deepEqual(playerUrls({ port: 4242, addresses: ["192.168.1.10"], publicAddress: "" }), [
     "http://192.168.1.10:4242/",
   ]);
 });

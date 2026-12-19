@@ -200,6 +200,8 @@ export const catalogues = {
     "remoteAccess.warning.dropped": "Remote access dropped: Players at a distance are disconnected. Turn it on again to get a new address.",
     "remoteAccess.warning.other": "Remote access closed unexpectedly: Players at a distance are disconnected.",
     "notify.remoteAccessRefused": "Remote access: action refused",
+    "notify.remoteAccessBusy": "Remote access is changing state: its current state is shown again.",
+    "notify.serverStopping": "The server is stopping: Remote access is no longer available.",
 
     // --- Notifications ---
     "notify.promptRefused": "Prompt refused",
@@ -404,6 +406,8 @@ export const catalogues = {
     "remoteAccess.warning.dropped": "L’accès à distance est tombé : les Joueurs à distance sont déconnectés. Réactivez-le pour obtenir une nouvelle adresse.",
     "remoteAccess.warning.other": "L’accès à distance s’est fermé de façon inattendue : les Joueurs à distance sont déconnectés.",
     "notify.remoteAccessRefused": "Accès à distance : action refusée",
+    "notify.remoteAccessBusy": "L’accès à distance change d’état : son état actuel est affiché à nouveau.",
+    "notify.serverStopping": "Le serveur s’arrête : l’accès à distance n’est plus disponible.",
 
     // --- Notifications ---
     "notify.promptRefused": "Prompt refusé",

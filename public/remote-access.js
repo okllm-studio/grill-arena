@@ -27,3 +27,18 @@ export function remoteAccessSwitch(remoteAccess, language) {
     notice,
   };
 }
+
+/** Refusals of the Remote access routes that have their own sentence; any other status gets a generic one. */
+const REFUSALS = { 409: "notify.remoteAccessBusy", 503: "notify.serverStopping" };
+
+/**
+ * The message shown when the Facilitator's Remote access action is refused, in the page's language:
+ * the server's own text (in English) is never shown.
+ * @param {number} status HTTP status of the refusal
+ * @param {string} [language] interface language of the page
+ * @returns {string | null} null for a failed opening (502), whose reason shows under the switch
+ */
+export function remoteAccessRefusal(status, language) {
+  if (status === 502) return null;
+  return t(REFUSALS[status] ?? "notify.remoteAccessRefused", {}, language);
+}

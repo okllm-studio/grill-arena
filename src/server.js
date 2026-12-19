@@ -15,10 +15,12 @@ const clientFiles = {
 };
 
 /**
- * Remote access opener: given the local port, opens a quick tunnel to it.
+ * Remote access opener: given the local port, opens Remote access to it.
  * Rejects with an Error whose message is a reason code when it fails: `download-failed`, `timeout`,
  * `exited` or `unavailable` (translated by the Facilitator page, like the `dropped` warning).
- * @typedef {(port: number) => Promise<{publicAddress: string, close: () => Promise<void> | void, onDrop: (listener: () => void) => void}>} RemoteAccessOpener
+ * `signal`: aborted when the server closes during the opening; the opener then stops what it started.
+ * @typedef {(port: number, options?: {signal?: AbortSignal}) =>
+ *   Promise<{publicAddress: string, close: () => Promise<void> | void, onDrop: (listener: () => void) => void}>} RemoteAccessOpener
  */
 
 /**
@@ -51,9 +53,11 @@ export async function start({
    * Remote access belongs to the server, not to the Session: never stored, untouched by the Session routes.
    * `state`: closed, opening, open or external; `reason`: last failed opening; `warning`: last drop.
    */
-  let remoteAccess = publicAddress?.trim() ? { state: "external", publicAddress: publicAddress.trim() } : { state: "closed" };
+  let remoteAccess = publicAddress ? { state: "external", publicAddress } : { state: "closed" };
   /** Handle of the open Remote access, to close it. */
-  let tunnel = null;
+  let remoteAccessHandle = null;
+  /** Cancels the Remote access opening in progress, if any (the server closing). */
+  let openingAbort = null;
   let closing = false;
   const app = express();
   app.use(express.json());
@@ -223,40 +227,52 @@ export async function start({
     for (const subscriber of subscribers) subscriber.write("event: remote-access\ndata: {}\n\n");
   };
 
-  app.post("/api/remote-access/opening", facilitatorOnly, async (req, res) => {
+  /** Closes the open Remote access, if any; true when there was one. */
+  const closeRemoteAccess = async () => {
+    if (!remoteAccessHandle) return false;
+    const handle = remoteAccessHandle;
+    remoteAccessHandle = null;
+    await handle.close();
+    return true;
+  };
+
+  const notExternal = (req, res, next) => {
     if (remoteAccess.state === "external") throw new Refusal(409, "The Public address is external");
+    next();
+  };
+
+  app.post("/api/remote-access/opening", facilitatorOnly, notExternal, async (req, res) => {
     if (remoteAccess.state !== "closed") throw new Refusal(409, `Remote access is already ${remoteAccess.state}`);
     setRemoteAccess({ state: "opening" });
+    const abort = new AbortController();
+    openingAbort = abort;
     let handle;
     try {
-      handle = await openRemoteAccess(actualPort);
+      handle = await openRemoteAccess(actualPort, { signal: abort.signal });
     } catch (error) {
+      if (closing) return res.status(503).json({ error: "The server is stopping" });
       setRemoteAccess({ state: "closed", reason: error?.message || String(error) });
       return res.status(502).json({ error: remoteAccess.reason });
+    } finally {
+      openingAbort = null;
     }
     if (closing) {
       await handle.close();
       return res.status(503).json({ error: "The server is stopping" });
     }
-    tunnel = handle;
+    remoteAccessHandle = handle;
     handle.onDrop(() => {
-      if (tunnel !== handle) return;
-      tunnel = null;
+      if (remoteAccessHandle !== handle) return;
+      remoteAccessHandle = null;
       setRemoteAccess({ state: "closed", warning: "dropped" });
     });
     setRemoteAccess({ state: "open", publicAddress: handle.publicAddress });
     res.json({ publicAddress: handle.publicAddress });
   });
 
-  app.post("/api/remote-access/closing", facilitatorOnly, async (req, res) => {
-    if (remoteAccess.state === "external") throw new Refusal(409, "The Public address is external");
+  app.post("/api/remote-access/closing", facilitatorOnly, notExternal, async (req, res) => {
     if (remoteAccess.state === "opening") throw new Refusal(409, "Remote access is opening");
-    if (tunnel) {
-      const handle = tunnel;
-      tunnel = null;
-      await handle.close();
-      setRemoteAccess({ state: "closed" });
-    }
+    if (await closeRemoteAccess()) setRemoteAccess({ state: "closed" });
     res.json({ state: "closed" });
   });
 
@@ -316,11 +332,8 @@ export async function start({
     port: actualPort,
     close: async () => {
       closing = true;
-      if (tunnel) {
-        const handle = tunnel;
-        tunnel = null;
-        await handle.close();
-      }
+      openingAbort?.abort();
+      await closeRemoteAccess();
       await new Promise((resolve) => {
         http.closeAllConnections();
         http.close(() => resolve());

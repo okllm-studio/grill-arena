@@ -12,6 +12,7 @@ function fakeChild() {
   const child = new EventEmitter();
   child.stdout = new PassThrough();
   child.stderr = new PassThrough();
+  child.pid = 4321;
   child.exitCode = null;
   child.signals = [];
   child.kill = (signal = "SIGTERM") => {
@@ -141,6 +142,46 @@ test("cloudflared failing to start rejects with unavailable", async () => {
   calls[0].child.emit("error", Object.assign(new Error("spawn cloudflared EACCES"), { code: "EACCES" }));
 
   await assert.rejects(opening, { message: "unavailable" });
+});
+
+test("a cloudflared that could not be spawned is not signalled", async () => {
+  const { spawn, calls } = fakeSpawn();
+  const opening = cloudflaredOpener({ locate: async () => "cloudflared", spawn })(4242);
+  await until(() => calls.length === 1);
+  const child = calls[0].child;
+  child.pid = undefined;
+
+  child.emit("error", Object.assign(new Error("spawn cloudflared ENOENT"), { code: "ENOENT" }));
+
+  await assert.rejects(opening, { message: "unavailable" });
+  assert.deepEqual(child.signals, []);
+});
+
+test("aborting an opening stops cloudflared and rejects", async () => {
+  const { spawn, calls } = fakeSpawn();
+  const controller = new AbortController();
+  const opening = cloudflaredOpener({ locate: async () => "cloudflared", spawn })(4242, { signal: controller.signal });
+  await until(() => calls.length === 1);
+
+  controller.abort();
+
+  await assert.rejects(opening, { message: "aborted" });
+  assert.deepEqual(calls[0].child.signals, ["SIGTERM"]);
+});
+
+test("aborting before cloudflared is located starts no cloudflared", async () => {
+  const { spawn, calls } = fakeSpawn();
+  const controller = new AbortController();
+  let located;
+  const locate = () => new Promise((resolve) => (located = () => resolve("cloudflared")));
+  const opening = cloudflaredOpener({ locate, spawn })(4242, { signal: controller.signal });
+  await until(() => located);
+
+  controller.abort();
+  located();
+
+  await assert.rejects(opening, { message: "aborted" });
+  assert.equal(calls.length, 0);
 });
 
 test("stopping every cloudflared at once kills the open ones and the ones still opening, synchronously", async () => {

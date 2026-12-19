@@ -22,10 +22,11 @@ const addresses = Object.values(networkInterfaces())
   .flat()
   .filter((i) => i.family === "IPv4" && !i.internal)
   .map((i) => i.address);
-const publicAddress = process.env.GRILL_ARENA_PUBLIC_URL;
+// Trimmed here, once: a blank value (`make start` without URL) means no external Public address.
+const publicAddress = process.env.GRILL_ARENA_PUBLIC_URL?.trim() || undefined;
 
 // No cloudflared survives the server: killed on normal exit and on an uncaught exception
-// (SIGINT and SIGTERM go through the close below, then exit). SIGKILL cannot be caught.
+// (SIGINT, SIGTERM and SIGHUP go through the server's close, then exit). SIGKILL cannot be caught.
 const openRemoteAccess = cloudflaredOpener();
 process.on("exit", openRemoteAccess.stopAll);
 process.on("uncaughtException", (error) => {
@@ -35,6 +36,14 @@ process.on("uncaughtException", (error) => {
 });
 
 const server = await start({ port, dir, token, addresses, publicAddress, openRemoteAccess, language: process.env.GRILL_LANG });
+// SIGHUP too: the end of the Claude Code session that started the server in the background may send it.
+// Handled before announcing that the server is ready.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, async () => {
+    await server.close();
+    process.exit(0);
+  });
+}
 
 // The token is also written to disk, readable by the user only,
 // so that the skill finds it when the server is already running.
@@ -47,10 +56,3 @@ const localUrls = playerUrls({ port: server.port, addresses });
 for (const url of playerUrls({ port: server.port, addresses, publicAddress })) console.log(`  Players     : ${url}`);
 for (const url of localUrls) console.log(`  Facilitator : ${url}?token=${token}`);
 console.log(`  Claude API  : http://127.0.0.1:${server.port}  token=${token}`);
-
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, async () => {
-    await server.close();
-    process.exit(0);
-  });
-}

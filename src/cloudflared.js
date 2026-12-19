@@ -16,13 +16,14 @@ const PUBLIC_ADDRESS = /https:\/\/(?!login\.)[a-z0-9-]+\.trycloudflare\.com/;
 export function cloudflaredOpener({ locate = locateCloudflared, spawn = nodeSpawn, timeoutMs = 30000 } = {}) {
   /** Every cloudflared started and not ended yet. */
   const children = new Set();
-  const open = async (port) => {
+  const open = async (port, { signal } = {}) => {
     let bin;
     try {
       bin = await locate();
     } catch {
       throw new Error("download-failed");
     }
+    if (signal?.aborted) throw new Error("aborted");
     let child;
     try {
       child = spawn(bin, ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${port}`], {
@@ -35,19 +36,25 @@ export function cloudflaredOpener({ locate = locateCloudflared, spawn = nodeSpaw
     const ended = new Promise((resolve) => child.once("exit", resolve));
     ended.then(() => children.delete(child));
     const publicAddress = await new Promise((resolve, reject) => {
+      const onAbort = () => {
+        stop(child);
+        fail("aborted");
+      };
       const fail = (reason) => {
         clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
         reject(new Error(reason));
       };
       const timer = setTimeout(() => {
         stop(child);
         fail("timeout");
       }, timeoutMs);
+      signal?.addEventListener("abort", onAbort, { once: true });
       child.once("exit", () => fail("exited"));
-      // A process that could not be started emits `error` and possibly no `exit`.
+      // A process that could not be started emits `error` and possibly no `exit`: nothing to stop then.
       child.on("error", () => {
         if (child.pid === undefined) children.delete(child);
-        stop(child);
+        else stop(child);
         fail("unavailable");
       });
       let pending = "";
@@ -59,6 +66,7 @@ export function cloudflaredOpener({ locate = locateCloudflared, spawn = nodeSpaw
           const match = line.match(PUBLIC_ADDRESS);
           if (match) {
             clearTimeout(timer);
+            signal?.removeEventListener("abort", onAbort);
             resolve(match[0]);
           }
         }
@@ -92,7 +100,7 @@ const KILL_DELAY_MS = 3000;
 
 /** Asks cloudflared to stop, then kills it if it is still there after a while. */
 function stop(child) {
-  if (child.exitCode !== null || child.signalCode) return;
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode) return;
   child.kill("SIGTERM");
   const timer = setTimeout(() => child.kill("SIGKILL"), KILL_DELAY_MS);
   timer.unref?.();

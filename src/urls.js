@@ -7,7 +7,6 @@
 export function playerUrls({ port, addresses, publicAddress }) {
   const hosts = addresses.length ? addresses : ["127.0.0.1"];
   const local = hosts.map((host) => `http://${host}:${port}/`);
-  const url = publicAddress?.trim();
-  if (!url) return local;
-  return [url.endsWith("/") ? url : `${url}/`, ...local];
+  if (!publicAddress) return local;
+  return [publicAddress.endsWith("/") ? publicAddress : `${publicAddress}/`, ...local];
 }

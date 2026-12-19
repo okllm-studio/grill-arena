@@ -1,7 +1,7 @@
 // Player / Facilitator page. State comes from /api/state; the SSE stream signals every change.
 
 import { createTranslator, DEFAULT_LANGUAGE } from "/i18n.js";
-import { remoteAccessSwitch } from "/remote-access.js";
+import { remoteAccessRefusal, remoteAccessSwitch } from "/remote-access.js";
 
 // Every interface text comes from the catalogue (i18n.js), in the language of the Session (set at each render).
 let { t, plural } = createTranslator(DEFAULT_LANGUAGE);
@@ -40,11 +40,11 @@ const SAVE_DELAY = 1000;
 let trackedStep = null;
 /** Initial prompt being edited by the Facilitator, not yet saved. */
 let promptDraft = null;
-/** Facilitator info ({playerUrls, remoteAccess}), re-read at every signal of the event stream. */
+/** Facilitator info ({playerUrls, remoteAccess}), re-read at each Remote access signal and when the event stream (re)opens. */
 let info = null;
 let invalidToken = false;
-/** Number of info requests started: only the answer to the latest one is kept. */
-let infoCounter = 0;
+/** Sequence number of the latest info request started: only the answer to the latest one is kept. */
+let infoRequestSequence = 0;
 
 // --- Player identity, remembered per Session ---------------------------------
 
@@ -649,9 +649,9 @@ function nextAction() {
 
 async function loadInfo() {
   if (!token || invalidToken) return;
-  const counter = ++infoCounter;
+  const sequence = ++infoRequestSequence;
   const { ok, status, data } = await api("GET", "/api/info");
-  if (counter !== infoCounter) return; // a more recent request was started in the meantime
+  if (sequence !== infoRequestSequence) return; // a more recent request was started in the meantime
   if (status === 401 || status === 403) invalidToken = true;
   else if (!ok || JSON.stringify(data) === JSON.stringify(info)) return;
   else info = data;
@@ -673,9 +673,10 @@ function remoteAccessBlock() {
 async function toggleRemoteAccess() {
   const open = info?.remoteAccess?.state === "open";
   if (open && !confirm(t("remoteAccess.confirmClose"))) return;
-  const { ok, status, data } = await api("POST", open ? "/api/remote-access/closing" : "/api/remote-access/opening", {});
-  // A failed opening (502) shows its reason under the switch, from the info.
-  if (!ok && status !== 502) notify(data.error ?? t("notify.remoteAccessRefused"));
+  const { ok, status } = await api("POST", open ? "/api/remote-access/closing" : "/api/remote-access/opening", {});
+  // Never the server's English text; a failed opening (502) shows its reason under the switch, from the info.
+  const refusal = ok ? null : remoteAccessRefusal(status, state?.session?.language);
+  if (refusal) notify(refusal);
   loadInfo();
 }
 
@@ -687,7 +688,7 @@ function renderFacilitator() {
     return;
   }
   if (!info) {
-    if (infoCounter === 0) loadInfo();
+    if (infoRequestSequence === 0) loadInfo();
     return;
   }
   // The QR code follows the first Player address: the Public address while Remote access is open.
@@ -1010,13 +1011,10 @@ document.addEventListener("click", async (ev) => {
 // --- Real time --------------------------------------------------------------------------------------
 
 const stream = new EventSource("/api/events");
-// The Facilitator re-reads their info (Player addresses, Remote access) at every signal, never caching it for good.
-for (const signal of ["change", "remote-access", "open"]) {
-  stream.addEventListener(signal, () => {
-    if (signal !== "remote-access") refresh();
-    loadInfo();
-  });
-}
+for (const signal of ["change", "open"]) stream.addEventListener(signal, () => refresh());
+// The Facilitator re-reads their info (Player addresses, Remote access) when it changes, and when the stream
+// (re)opens since a signal may have been missed meanwhile; a Session change leaves it untouched.
+for (const signal of ["remote-access", "open"]) stream.addEventListener(signal, () => loadInfo());
 // Periodic fetch: the real-time stream may not get through (tunnel, mobile network).
 setInterval(() => {
   if (!document.hidden) refresh();
